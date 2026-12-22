@@ -49,12 +49,20 @@ public interface RegistroIngresoEmpleadoRepository extends JpaRepository<Registr
     // todo lo anterior a "fecha", EXCEPTO el último movimiento de cada
     // empleado -- así nunca se pierde el rastro de quién sigue actualmente
     // dentro del Parque, aunque su entrada tenga más de 2 semanas.
+    //
+    // OJO: es consulta NATIVA a propósito. MySQL no permite borrar de una tabla
+    // y leer de ella misma en un subselect directo (error 1093). Envolver el
+    // subselect en una tabla derivada ("t") lo evita, porque MySQL la
+    // materializa primero. Con la versión JPQL anterior, esta consulta probablemente fallaba cada noche.
     @Modifying
     @Transactional
-    @Query("DELETE FROM RegistroIngresoEmpleado r WHERE r.fechaHora < :fecha " +
-            "AND r.id NOT IN (" +
-            "   SELECT MAX(r2.id) FROM RegistroIngresoEmpleado r2 " +
-            "   WHERE r2.empleado IS NOT NULL GROUP BY r2.empleado" +
-            ")")
+    @Query(value = "DELETE FROM registro_ingreso_empleado " +
+            "WHERE fecha_hora < :fecha " +
+            "AND id NOT IN (" +
+            "   SELECT ultimo_id FROM (" +
+            "       SELECT MAX(id) AS ultimo_id FROM registro_ingreso_empleado " +
+            "       WHERE empleado_id IS NOT NULL GROUP BY empleado_id" +
+            "   ) t" +
+            ")", nativeQuery = true)
     int eliminarAnterioresAConservandoUltimoPorEmpleado(@Param("fecha") LocalDateTime fecha);
 }

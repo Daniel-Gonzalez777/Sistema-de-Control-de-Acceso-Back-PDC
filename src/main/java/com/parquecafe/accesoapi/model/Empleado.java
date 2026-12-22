@@ -27,10 +27,6 @@ public class Empleado {
     @Column(nullable = false)
     private String nombre;
 
-    private String cargo;
-
-    private String area;
-
     @ManyToOne(optional = false)
     @JoinColumn(name = "concesionario_id", nullable = false)
     private Concesionario concesionario;

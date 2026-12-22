@@ -5,7 +5,6 @@ import com.parquecafe.accesoapi.dto.DiaCalendarioDTO;
 import com.parquecafe.accesoapi.dto.MovimientoCalendarioDTO;
 import com.parquecafe.accesoapi.dto.ResultadoValidacionDTO;
 import com.parquecafe.accesoapi.model.*;
-import com.parquecafe.accesoapi.repository.AfiliacionRepository;
 import com.parquecafe.accesoapi.repository.ConcesionarioRepository;
 import com.parquecafe.accesoapi.repository.EmpleadoRepository;
 import com.parquecafe.accesoapi.repository.RegistroIngresoEmpleadoRepository;
@@ -20,25 +19,19 @@ import java.util.*;
 @Service
 public class IngresoService {
 
-    // Días de gracia al inicio de cada mes: si todavía no hay afiliación
-    // del mes actual cargada, se acepta temporalmente la del mes anterior,
-    // para que nadie quede bloqueado el día 1 mientras el concesionario
-    // sube la plantilla nueva.
-    private static final int DIAS_DE_GRACIA = 5;
-
     private final EmpleadoRepository empleadoRepository;
-    private final AfiliacionRepository afiliacionRepository;
     private final RegistroIngresoEmpleadoRepository registroRepository;
     private final ConcesionarioRepository concesionarioRepository;
+    private final ArlVigenciaService arlVigenciaService;
 
     public IngresoService(EmpleadoRepository empleadoRepository,
-                          AfiliacionRepository afiliacionRepository,
                           RegistroIngresoEmpleadoRepository registroRepository,
-                          ConcesionarioRepository concesionarioRepository) {
+                          ConcesionarioRepository concesionarioRepository,
+                          ArlVigenciaService arlVigenciaService) {
         this.empleadoRepository = empleadoRepository;
-        this.afiliacionRepository = afiliacionRepository;
         this.registroRepository = registroRepository;
         this.concesionarioRepository = concesionarioRepository;
+        this.arlVigenciaService = arlVigenciaService;
     }
 
     /**
@@ -95,47 +88,14 @@ public class IngresoService {
             return new ResultadoValidacionDTO(false, empleado.getNombre(), concesionario.getNombre(), motivo, TipoMovimiento.ENTRADA);
         }
 
-        // RN-02/RN-03: se valida contra la afiliación del mes en curso.
-        YearMonth mesActual = YearMonth.now();
-        Optional<Afiliacion> afiliacionOpt = afiliacionRepository
-                .findByEmpleadoAndAnioAndMes(empleado, mesActual.getYear(), mesActual.getMonthValue());
-
-        // Periodo de gracia: si todavía no hay afiliación del mes actual,
-        // pero estamos dentro de los primeros DIAS_DE_GRACIA días del mes,
-        // se acepta temporalmente la del mes anterior -- evita que todos
-        // los empleados de una empresa queden bloqueados el día 1 mientras
-        // el concesionario sube la plantilla nueva.
-        if (afiliacionOpt.isEmpty() && LocalDate.now().getDayOfMonth() <= DIAS_DE_GRACIA) {
-            YearMonth mesAnterior = mesActual.minusMonths(1);
-            afiliacionOpt = afiliacionRepository
-                    .findByEmpleadoAndAnioAndMes(empleado, mesAnterior.getYear(), mesAnterior.getMonthValue());
-        }
-
-        if (afiliacionOpt.isEmpty()) {
-            String motivo = "El concesionario no ha cargado la plantilla del mes actual para este empleado";
-            guardarRegistro(cedula, empleado, ResultadoIngreso.NO_AUTORIZADO, TipoMovimiento.ENTRADA, motivo);
-            return new ResultadoValidacionDTO(false, empleado.getNombre(), concesionario.getNombre(), motivo, TipoMovimiento.ENTRADA);
-        }
-
-        Afiliacion afiliacion = afiliacionOpt.get();
-
-        // Junta TODOS los faltantes en vez de detenerse en el primero,
-        // para que el vigilante vea de una vez todo lo que hay que arreglar.
-        List<String> faltantes = new ArrayList<>();
-        if (!afiliacion.isAfiliadoSalud()) {
-            faltantes.add("Salud (EPS)");
-        }
-        if (!afiliacion.isAfiliadoPension()) {
-            faltantes.add("Pensión (AFP)");
-        }
-        if (!afiliacion.isAfiliadoARL()) {
-            faltantes.add("ARL");
-        }
-
-        if (!faltantes.isEmpty()) {
-            String motivo = "No se encuentra afiliación vigente a: " + String.join(", ", faltantes);
-            guardarRegistro(cedula, empleado, ResultadoIngreso.NO_AUTORIZADO, TipoMovimiento.ENTRADA, motivo);
-            return new ResultadoValidacionDTO(false, empleado.getNombre(), concesionario.getNombre(), motivo, TipoMovimiento.ENTRADA);
+        // RN-02/RN-03: el ARL se maneja por CONCESIONARIO. Si el admin lo activó y
+        // todavía no llega el día límite de pago, todos sus empleados activos pueden
+        // entrar. Se compara contra la fecha de HOY, así que se vence solo, sin cron.
+        String motivoArl = arlVigenciaService.motivoArlNoVigente(
+                concesionario.getNombre(), concesionario.getArlVigenteHasta(), LocalDate.now());
+        if (motivoArl != null) {
+            guardarRegistro(cedula, empleado, ResultadoIngreso.NO_AUTORIZADO, TipoMovimiento.ENTRADA, motivoArl);
+            return new ResultadoValidacionDTO(false, empleado.getNombre(), concesionario.getNombre(), motivoArl, TipoMovimiento.ENTRADA);
         }
 
         // Todo en orden -> entrada autorizada (la única del día para este empleado)

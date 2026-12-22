@@ -72,7 +72,8 @@ public class VisitaService {
             }
 
             registro.setEmpleadoVisitado(empleado);
-            registro.setArea(empleado.getArea());
+            // Los empleados de concesionario ya no tienen área: la visita queda asociada a su concesionario.
+            registro.setArea(empleado.getConcesionario().getNombre());
 
         } else if (tieneEmpleadoDirecto) {
             String area = request.getEmpleadoDirectoArea();

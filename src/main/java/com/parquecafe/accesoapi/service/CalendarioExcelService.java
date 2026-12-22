@@ -287,8 +287,8 @@ public class CalendarioExcelService {
         XSSFCellStyle estNota = est.nuevo().fuente(9, false, false, GRIS_TEXTO).ajustar(true)
                 .v(VerticalAlignment.CENTER).sangria(1).build();
         String[] notas = {
-                "Ingreso autorizado: la persona pasó la validación y tenía afiliación vigente (salud, pensión y ARL).",
-                "Rechazo: intento denegado (sin afiliación vigente, empleado o concesionario inactivo, plantilla sin cargar).",
+                "Ingreso autorizado: la persona pasó la validación y el ARL de su concesionario estaba vigente ese día.",
+                "Rechazo: intento denegado (ARL del concesionario sin activar o vencido, empleado inactivo o concesionario inactivo).",
                 "Reescaneo: la persona ya había ingresado ese día y volvió a escanear; se ve en el detalle pero no cuenta como rechazo."
         };
         for (String nota : notas) {
@@ -737,7 +737,7 @@ public class CalendarioExcelService {
 
         /** "OK" es un texto técnico; en el reporte se muestra algo que entienda cualquier lector. */
         private static String textoMotivo(MovimientoCalendarioDTO m, Clase clase) {
-            if (clase == Clase.AUTORIZADO) return "Cumple los requisitos de afiliación";
+            if (clase == Clase.AUTORIZADO) return "ARL del concesionario vigente";
             return m.getMotivo() != null ? m.getMotivo() : "";
         }
     }
