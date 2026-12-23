@@ -28,7 +28,8 @@ import java.util.Optional;
  *  - Cédula del MISMO concesionario -> se actualiza el nombre; NO se cambia su estado
  *                                    activo/inactivo.
  *  - Cédula de OTRO concesionario -> se rechaza la fila: un empleado no puede estar en dos
- *                                    concesionarios. Si cambió de empresa, el admin lo mueve a mano.
+ *                                    concesionarios. Si cambió de empresa, el admin lo mueve con el botón
+ *                                    "Cambiar de concesionario" de la pantalla de Empleados.
  *  - Cédula repetida en el archivo -> se rechaza la segunda aparición.
  *  - Los empleados que NO aparecen en el archivo no se tocan (para desactivar a alguien,
  *    se usa la pantalla de empleados).
@@ -89,7 +90,7 @@ public class CargaEmpleadosService {
                     throw new IllegalArgumentException("La cédula " + fila.cedula()
                             + " ya está registrada en otro concesionario ("
                             + existente.get().getConcesionario().getNombre() + "). Un empleado no puede estar en "
-                            + "dos concesionarios; si cambió de empresa, el administrador debe moverlo desde la pantalla de empleados.");
+                            + "dos concesionarios; si cambió de empresa, el administrador debe moverlo con el botón \"Cambiar de concesionario\" de la pantalla de Empleados.");
                 }
 
                 boolean esNuevo = existente.isEmpty();

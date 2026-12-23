@@ -13,7 +13,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Calendario de días hábiles de Colombia.
  *
- * Día hábil = lunes a viernes que NO sea festivo nacional.
+ * Día hábil = lunes a SÁBADO que no sea festivo nacional (el domingo nunca cuenta).
+ *
+ * OJO: en la empresa el sábado se cuenta como día hábil, por eso SABADO_ES_HABIL = true.
+ * El calendario legal de la PILA (Decreto 1990 de 2016) cuenta solo lunes a viernes; si algún
+ * día los plazos deben coincidir exactamente con el calendario legal, basta poner la constante
+ * en false.
  *
  * Los festivos se calculan por reglas (no hay una lista escrita a mano por año):
  *   - Fijos: se quedan en su fecha (1 ene, 1 may, 20 jul, 7 ago, 8 dic, 25 dic).
@@ -30,6 +35,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CalendarioHabilColombia {
 
+    /** true = el sábado cuenta como día hábil (regla de la empresa). false = solo lunes a viernes. */
+    private static final boolean SABADO_ES_HABIL = true;
+
     private static final Map<Integer, Set<LocalDate>> CACHE = new ConcurrentHashMap<>();
 
     private CalendarioHabilColombia() {
@@ -45,7 +53,10 @@ public final class CalendarioHabilColombia {
 
     public static boolean esDiaHabil(LocalDate fecha) {
         DayOfWeek d = fecha.getDayOfWeek();
-        return d != DayOfWeek.SATURDAY && d != DayOfWeek.SUNDAY && !esFestivo(fecha);
+        if (d == DayOfWeek.SUNDAY || (d == DayOfWeek.SATURDAY && !SABADO_ES_HABIL)) {
+            return false;
+        }
+        return !esFestivo(fecha);
     }
 
     /** n-ésimo día hábil del mes (n = 1 es el primero). */

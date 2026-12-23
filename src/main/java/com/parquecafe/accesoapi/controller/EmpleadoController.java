@@ -1,7 +1,10 @@
 package com.parquecafe.accesoapi.controller;
 
+import com.parquecafe.accesoapi.dto.CambiarConcesionarioRequest;
 import com.parquecafe.accesoapi.dto.ResultadoCargaDTO;
+import com.parquecafe.accesoapi.model.Concesionario;
 import com.parquecafe.accesoapi.model.Empleado;
+import com.parquecafe.accesoapi.repository.ConcesionarioRepository;
 import com.parquecafe.accesoapi.repository.EmpleadoRepository;
 import com.parquecafe.accesoapi.service.CargaEmpleadosService;
 import jakarta.validation.Valid;
@@ -27,10 +30,14 @@ import java.util.NoSuchElementException;
 public class EmpleadoController {
 
     private final EmpleadoRepository repository;
+    private final ConcesionarioRepository concesionarioRepository;
     private final CargaEmpleadosService cargaEmpleadosService;
 
-    public EmpleadoController(EmpleadoRepository repository, CargaEmpleadosService cargaEmpleadosService) {
+    public EmpleadoController(EmpleadoRepository repository,
+                              ConcesionarioRepository concesionarioRepository,
+                              CargaEmpleadosService cargaEmpleadosService) {
         this.repository = repository;
+        this.concesionarioRepository = concesionarioRepository;
         this.cargaEmpleadosService = cargaEmpleadosService;
     }
 
@@ -83,11 +90,36 @@ public class EmpleadoController {
                 .map(existente -> {
                     existente.setCedula(datos.getCedula());
                     existente.setNombre(datos.getNombre());
-                    existente.setConcesionario(datos.getConcesionario());
+                    // El concesionario NO se cambia aquí: para mover a un empleado de empresa
+                    // se usa POST /{id}/cambiar-concesionario (botón "Cambiar de concesionario").
                     existente.setActivo(datos.isActivo());
                     return ResponseEntity.ok(repository.save(existente));
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    // Mueve a un empleado a otro concesionario. Sus ingresos registrados quedan con él: a partir
+    // de ahora cuentan (y se reportan) en el concesionario nuevo, y su ingreso depende del ARL de ese.
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/cambiar-concesionario")
+    public Empleado cambiarConcesionario(@PathVariable Long id, @RequestBody CambiarConcesionarioRequest solicitud) {
+        Empleado empleado = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado"));
+
+        if (solicitud == null || solicitud.concesionarioId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta indicar el concesionario de destino");
+        }
+        Concesionario destino = concesionarioRepository.findById(solicitud.concesionarioId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El concesionario de destino no existe"));
+
+        if (empleado.getConcesionario() != null && destino.getId().equals(empleado.getConcesionario().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El empleado ya pertenece a " + destino.getNombre());
+        }
+
+        empleado.setConcesionario(destino);
+        return repository.save(empleado);
     }
 
     @PreAuthorize("hasRole('ADMIN')")

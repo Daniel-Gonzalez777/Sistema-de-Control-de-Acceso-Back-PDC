@@ -15,7 +15,7 @@ El ARL se maneja por concesionario, no por empleado:
 
 - El administrador lo activa con el botón del concesionario (`POST /api/concesionarios/{id}/arl/activar`).
 - Queda vigente hasta el **día límite de pago** del siguiente mes, que depende de los dos últimos dígitos del
-  NIT y del calendario de días hábiles y festivos de Colombia (`ArlVigenciaService`, `CalendarioHabilColombia`):
+  NIT y del calendario de días hábiles y festivos de Colombia (`ArlVigenciaService`, `CalendarioHabilColombia`). En la empresa **el sábado cuenta como día hábil** (lunes a sábado sin festivos; se cambia con la constante `SABADO_ES_HABIL`):
   00-07 → 2.º día hábil, 08-14 → 3.º, … 94-99 → 16.º.
 - Se compara contra la fecha de hoy en cada validación, así que se vence solo, sin tareas programadas.
   Para volver a habilitarlo, el admin lo activa de nuevo.
@@ -44,6 +44,7 @@ El ARL se maneja por concesionario, no por empleado:
 | POST | `/api/concesionarios/{id}/arl/activar` y `/desactivar` | ADMIN | Activar o apagar el ARL de un concesionario |
 | GET | `/api/empleados` | público | Listar empleados (`?concesionarioId=`) |
 | POST/PUT/DELETE | `/api/empleados` | ADMIN | Crear, editar, eliminar |
+| POST | `/api/empleados/{id}/cambiar-concesionario` | ADMIN | Mueve un empleado a otro concesionario (`{ "concesionarioId": n }`) |
 | POST | `/api/empleados/cargar-lista` | ADMIN | Carga masiva (Excel) de la lista de empleados de un concesionario |
 | POST | `/api/visitas/ingreso`, `/api/visitas/{id}/salida` | público | Ingreso y salida de visitantes |
 | GET | `/api/visitas/activas` | público | Visitantes que siguen dentro |
